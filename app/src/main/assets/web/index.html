@@ -124,6 +124,11 @@ main#apps,main#settings{padding:calc(14px + env(safe-area-inset-top)) 16px 24px;
 .it>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .it .sel{max-width:52%}
 .it span.v{max-width:46%;overflow:hidden;text-overflow:ellipsis}
+.movie{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border-radius:22px;border:0;text-align:left;color:#fff;
+  background:linear-gradient(120deg,#2a0f14 0%,#5a1420 55%,#8a1c2a 100%);box-shadow:0 10px 30px rgba(138,28,42,.35)}
+.movie .mi{flex:none;width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+.movie b{display:block;font-size:18px;font-weight:800}.movie small{display:block;font-size:12.5px;opacity:.85;margin-top:2px}
+.movie:active{transform:scale(.98)}
 /* ---- light mode ---- */
 html[data-ui=light]{--bg:#F4F2EE;--card:#FFFFFF;--line:#E4E0D8;--key:#ECE9E3;--txt:#16151A;--sub:#6B6760;--gold:#9A7A2E;--ink:#FFFFFF}
 html[data-ui=light] body{background:#F4F2EE;color:#16151A}
@@ -235,6 +240,7 @@ html[data-ui=light] .gh .ico{filter:saturate(1.2) brightness(1.6)}
         <button class="q" data-key="86">Stop</button>
         <button class="q" id="numBtn">123</button>
         <button class="q" data-key="111">Exit</button>
+        <button class="q" id="movieBtn" style="grid-column:span 4;border-color:#8a1c2a;color:#ff9aa6">Movie mode</button>
         <div class="numpad hidden" id="numpad">
           <button class="q" data-key="8">1</button><button class="q" data-key="9">2</button><button class="q" data-key="10">3</button>
           <button class="q" data-key="11">4</button><button class="q" data-key="12">5</button><button class="q" data-key="13">6</button>
@@ -339,6 +345,7 @@ $('#liveBtn').onclick = () => { if (S) set('mirror', S.settings.mirror ? 0 : 1);
 $('#tvSetBtn').onclick = () => { buzz(); post('/api/action?name=tvsettings'); toast('Opening TV settings'); };
 $('#moreBtn').onclick = () => { const m = $('#more'); m.classList.toggle('hidden'); $('#moreBtn').textContent = m.classList.contains('hidden') ? 'More ▾' : 'Less ▴'; buzz(); };
 $('#numBtn').onclick = () => { $('#numpad').classList.toggle('hidden'); buzz(); };
+$('#movieBtn').onclick = () => { buzz(); post('/api/action?name=movie'); toast('Movie mode: freeing memory, opening ' + movieAppName()); };
 if (window.Android && Android.mirror) {
   const mb = $('#mirrorBtn');
   const paint = () => { const on = Android.isMirroring(); mb.textContent = on ? 'Stop mirror' : 'Mirror'; mb.classList.toggle('on', on); };
@@ -358,6 +365,13 @@ function renderApps() {
   $('#appgrid').innerHTML = '';
   if (!$('#appsTitle')) { const h = document.createElement('div'); h.id = 'appsTitle'; h.innerHTML = '<div class="ptitle">Apps</div><div class="psub"></div>'; $('#apps').prepend(h); }
   $('#appsTitle .psub').textContent = S.apps.filter(a => !a.hidden).length + ' apps · tap to open on the TV';
+  if (!$('#movieCard')) {
+    const m = document.createElement('button'); m.id = 'movieCard'; m.className = 'movie';
+    m.innerHTML = '<span class="mi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M7 6l2-4M13 6l2-4"/></svg></span><span><b>Movie mode</b><small></small></span>';
+    m.onclick = () => { buzz(); post('/api/action?name=movie'); toast('Movie mode: freeing memory, opening ' + movieAppName()); };
+    $('#appsTitle').after(m);
+  }
+  $('#movieCard small').textContent = 'Frees memory, then opens ' + movieAppName() + (S.settings.movieVol ? ' at ' + S.settings.movieVol + '% volume' : '');
   S.apps.filter(a => !a.hidden).forEach(a => {
     const b = document.createElement('button'); b.className = 'tile';
     b.innerHTML = '<img loading="lazy" alt=""><span></span>'; b.querySelector('img').src = '/api/icon?pkg=' + encodeURIComponent(a.pkg); b.querySelector('span').textContent = a.label;
@@ -366,6 +380,7 @@ function renderApps() {
   });
 }
 
+function movieAppName() { const a = (S && S.apps || []).find(x => x.pkg === S.settings.movieApp); return a ? a.label : 'Netflix'; }
 async function set(k, v) { buzz(); S = await (await post('/api/set?k=' + k + '&v=' + encodeURIComponent(v))).json(); render(); applyPhoneSettings(); }
 async function action(n, msg) { buzz(); S = await (await post('/api/action?name=' + n)).json(); render(); if (msg) toast(msg); }
 
@@ -403,6 +418,8 @@ function groups() {
       ['Switch to HDMI 1', act(() => action('hdmi', 'Switching to HDMI 1'))],
       ['Sleep timer', { kind: 'sleep' }],
       ['Block ads (AdGuard DNS)', { kind: 'adblock' }],
+      ['Movie mode opens', cyc('movieApp', S.apps.filter(a => !a.hidden).map(a => a.pkg), S.apps.filter(a => !a.hidden).map(a => a.label))],
+      ['Movie mode volume', cyc('movieVol', [0, 30, 40, 50, 60, 70], ['Keep as is', '30%', '40%', '50%', '60%', '70%'])],
       ['Bedtime auto-off', cyc('bedtime', ['off', '23:00', '00:00', '01:00'], ['Off', '11 pm', '12 am', '1 am'])],
       ['Volume limit', cyc('vlimit', [0, 60, 80], ['Off', '60%', '80%'])],
     ]],

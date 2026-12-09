@@ -341,8 +341,8 @@ class RemoteService : Service() {
 
     private fun ok(o: OutputStream) = json(o, JSONObject().put("ok", true))
 
-    private val stringKeys = setOf("layout", "theme", "boot", "sstyle", "bedtime")
-    private val intKeys = setOf("speed", "saver", "vlimit", "limit", "avsync")
+    private val stringKeys = setOf("layout", "theme", "boot", "sstyle", "bedtime", "movieApp")
+    private val intKeys = setOf("speed", "saver", "vlimit", "limit", "avsync", "movieVol")
     private val boolKeys = setOf("clock24", "weather", "greeting", "zoom", "credits", "pointer", "haptic", "mirror", "awake", "kids")
     private val listKeys = setOf("topics", "kidsApps", "locked")
 
@@ -367,6 +367,7 @@ class RemoteService : Service() {
             "saver" -> main.post { startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); main.postDelayed({ Prefs.set("_saver", System.nanoTime().toString()) }, 600) }
             "clear" -> TvControl.clearCaches()
             "freemem" -> TvControl.shell("am kill-all")
+            "movie" -> movieMode()
             "restart" -> pool.execute { Thread.sleep(500); TvControl.reboot() }
             "oldhome" -> main.post { TvControl.oldHome(this) }
             "newhome" -> TvControl.grantSelf()
@@ -378,6 +379,20 @@ class RemoteService : Service() {
         }
     }
 
+    /** One tap before a film: clear memory, stop the phone's live picture, set the movie volume, open the movie app. */
+    private fun movieMode() {
+        TvControl.shell("am kill-all")
+        Prefs.set("mirror", false)
+        val vol = Prefs.int("movieVol", 0)
+        if (vol > 0) {
+            val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (max * vol / 100f).toInt().coerceAtLeast(1), android.media.AudioManager.FLAG_SHOW_UI)
+        }
+        val pkg = Prefs.str("movieApp", "com.netflix.mediaclient")
+        main.postDelayed({ if (!AppRepo.launch(this, pkg)) Prefs.set("_toast", "Movie app not found #" + System.nanoTime()) }, 600)
+    }
+
     private fun state(full: Boolean = false): JSONObject {
         val sp = Prefs.raw.all
         val settings = JSONObject(); for ((k, v) in sp) if (!k.startsWith("_") && k != "token" && k != "granted" && k != "pin") settings.put(k, v)
@@ -385,7 +400,7 @@ class RemoteService : Service() {
             .put("bedtime", Prefs.bedtime).put("vlimit", Prefs.volLimit).put("limit", Prefs.limitMin).put("boot", Prefs.bootTarget).put("city", Prefs.city)
             .put("clock24", Prefs.clock24).put("weather", Prefs.weatherOn).put("greeting", Prefs.greetingOn).put("zoom", Prefs.zoom).put("credits", Prefs.credits)
             .put("pointer", Prefs.pointer).put("haptic", Prefs.haptic).put("mirror", Prefs.mirror).put("awake", Prefs.awake).put("kids", Prefs.kids)
-            .put("topics", Prefs.topics.joinToString(",")).put("avsync", Prefs.int("avsync", 80))
+            .put("topics", Prefs.topics.joinToString(",")).put("avsync", Prefs.int("avsync", 80)).put("movieApp", Prefs.str("movieApp", "com.netflix.mediaclient")).put("movieVol", Prefs.int("movieVol", 0))
         val hidden = AppRepo.hiddenSet()
         val apps = JSONArray()
         for (a in AppRepo.ordered(AppRepo.all(this))) apps.put(JSONObject().put("pkg", a.pkg).put("label", a.label).put("hidden", a.pkg in hidden)
