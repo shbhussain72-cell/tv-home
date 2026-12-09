@@ -291,7 +291,7 @@ class RemoteService : Service() {
         val q = r.q
         when (r.path) {
             "/api/state" -> json(o, state(q["full"] == "1"))
-            "/api/ping" -> json(o, JSONObject().put("ok", true).put("theme", Prefs.theme).put("pointer", Prefs.pointer).put("app", frontAppLabel()))
+            "/api/ping" -> json(o, JSONObject().put("ok", true).put("theme", Prefs.theme).put("pointer", Prefs.pointer).put("app", frontAppLabel()).put("v", pageVersion))
             "/api/warm" -> { TvControl.warmUp(); ok(o) }
             "/api/icon" -> {
                 val app = AppRepo.find(this, q["pkg"].orEmpty())
@@ -335,6 +335,9 @@ class RemoteService : Service() {
             else -> respond(o, 404, "text/plain", "not found".toByteArray())
         }
     }
+
+    /** Changes whenever the remote page changes (new TV Home build), so phones reload only then. */
+    private val pageVersion by lazy { try { assets.open("web/index.html").use { it.readBytes() }.contentHashCode().toString(16) } catch (_: Exception) { "0" } }
 
     private fun ok(o: OutputStream) = json(o, JSONObject().put("ok", true))
 

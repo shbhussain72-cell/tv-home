@@ -65,10 +65,15 @@ nav button.on{color:var(--gold)}
 .login input{width:180px;height:60px;font-size:30px;text-align:center;letter-spacing:.4em;border-radius:16px;background:var(--key);border:1px solid #2C2B33;color:var(--txt)}
 .hidden{display:none!important}
 /* ---- design B ---- */
+html,body{height:100%}
+.app{height:100dvh;min-height:0;overflow:hidden}
+main#remote:not(.hidden){flex:1;min-height:0;display:flex;flex-direction:column}
+main#apps,main#settings{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 body{background:#050607}
 main#remote{padding:0;gap:0}
-.stage{position:relative;height:min(60vh,520px);overflow:hidden;background:#050607;touch-action:none;user-select:none;color:#fff}
-.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(1.1);pointer-events:none;transition:opacity .4s}
+.stage{position:relative;flex:1;min-height:240px;overflow:hidden;background:#050607;touch-action:none;user-select:none;color:#fff}
+.stage img{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);width:100%;aspect-ratio:16/9;height:auto;object-fit:contain;filter:brightness(.6) saturate(1.1);pointer-events:none;transition:opacity .4s}
+.stage .blur{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(24px) brightness(.35);opacity:.9;pointer-events:none}
 .stage .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,6,7,.65),rgba(5,6,7,0) 30%,rgba(5,6,7,0) 62%,#050607);pointer-events:none}
 .topbar{position:absolute;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;z-index:3}
 .pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:600;max-width:76%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -83,7 +88,7 @@ main#remote{padding:0;gap:0}
 .hint span{font-size:14px;color:#cfd3d8}
 .hint .last{color:#fff;opacity:.85;font-size:13px;min-height:17px}
 .livecap{position:absolute;left:16px;bottom:44px;font-size:11px;color:#9aa1a9;pointer-events:none}
-.sheet{margin:-34px 12px 12px;position:relative;z-index:4;padding:16px;border-radius:28px;background:rgba(28,30,34,.94);border:1px solid rgba(255,255,255,.12);box-shadow:0 -10px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
+.sheet{margin:-28px 0 0;position:relative;z-index:4;flex:none;padding:16px 16px 14px;border-radius:28px 28px 0 0;background:rgba(28,30,34,.94);border:1px solid rgba(255,255,255,.12);box-shadow:0 -10px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
 .sheet .k{height:62px;border-radius:18px;background:#2a2d33;border:0;font-weight:700;color:#fff}
 .sheet .k.home{background:#fff;color:#000;font-weight:800}
 .volrow{display:flex;gap:10px}
@@ -96,7 +101,7 @@ main#remote{padding:0;gap:0}
 .volrow .mute{height:52px;padding:0 18px;border-radius:26px;background:#2a2d33;border:0;font-weight:700;color:#fff}
 .q{height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:none;color:#e6e9ec;font-size:13px;font-weight:600}
 .q.on{border-color:#fff;color:#fff;background:rgba(255,255,255,.08)}
-nav{background:#050607;border-top:1px solid #15171a}
+nav{background:rgba(28,30,34,.94);border-top:1px solid rgba(255,255,255,.08)}
 nav button.on{color:#fff}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 /* ---- light mode ---- */
@@ -109,7 +114,8 @@ html[data-ui=light] .volrow .vol,html[data-ui=light] .volrow .mute{background:#E
 html[data-ui=light] .vol button{color:#16151A}
 html[data-ui=light] .q{border-color:#DCD7CE;color:#2a2830}
 html[data-ui=light] .q.on{border-color:#16151A;color:#16151A;background:#ECE9E3}
-html[data-ui=light] nav{background:#FFFFFF;border-top-color:#E4E0D8}
+html[data-ui=light] nav{background:rgba(255,255,255,.96);border-top-color:#EEEAE3}
+html[data-ui=light] .volrow .vol .m{color:#8a857c}
 html[data-ui=light] nav button{color:#8a857c}
 html[data-ui=light] nav button.on{color:#16151A}
 html[data-ui=light] .grp,html[data-ui=light] .tile{background:#FFFFFF;border-color:#E4E0D8;color:#16151A}
@@ -148,6 +154,7 @@ html[data-ui=light] .stage{background:#16151A}
 
   <main id="remote">
     <div class="stage" id="pad">
+      <div class="blur" id="shotblur"></div>
       <img id="shot" class="hidden" alt="">
       <div class="shade"></div>
       <div class="topbar">
@@ -519,7 +526,20 @@ function applyPhoneSettings() {
   const s = S.settings;
   clearInterval(mirrorTimer); $('#shot').classList.toggle('hidden', !s.mirror);
   $('#liveBtn').classList.toggle('on', !!s.mirror); $('#livecap').textContent = s.mirror ? 'Live picture from your TV' : '';
-  if (s.mirror) { let busy = false; $('#shot').onload = $('#shot').onerror = () => busy = false; const tick = () => { if (busy || document.hidden || $('#remote').classList.contains('hidden')) return; busy = true; $('#shot').src = '/api/screen?t=' + Date.now(); }; tick(); mirrorTimer = setInterval(tick, 3500); }
+  if (s.mirror) { let busy = false;
+    $('#shot').onerror = () => busy = false;
+    $('#shot').onload = () => {
+      busy = false;
+      try {
+        const c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d');
+        g.drawImage($('#shot'), 0, 0, 32, 18); const d = g.getImageData(0, 0, 32, 18).data; let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        const black = sum / (d.length / 4) < 6;
+        $('#shot').style.opacity = black ? 0 : 1;
+        $('#livecap').textContent = black ? 'This app hides its picture' : 'Live picture from your TV';
+        $('#shotblur').style.backgroundImage = black ? 'none' : 'url(' + $('#shot').src + ')';
+      } catch (e) {}
+    }; const tick = () => { if (busy || document.hidden || $('#remote').classList.contains('hidden')) return; busy = true; $('#shot').src = '/api/screen?t=' + Date.now(); }; tick(); mirrorTimer = setInterval(tick, 3500); }
   if (window.Android) { Android.keepAwake(!!s.awake); }
   else if (s.awake && !awakeVideo) { // keeps the screen on while the page is open
     const c = document.createElement('canvas'); c.width = c.height = 2; const st = c.captureStream(1);
@@ -530,7 +550,11 @@ function applyPhoneSettings() {
 
 function ping() {
   fetch('/api/ping', { credentials: 'same-origin' }).then(r => { $('#dot').classList.toggle('off', !r.ok); return r.ok ? r.json() : null; })
-    .then(j => { if (j) $('#tvname').textContent = 'Living Room TV' + (j.app ? ' · ' + j.app : ''); }).catch(() => $('#dot').classList.add('off'));
+    .then(j => {
+      if (!j) return;
+      $('#tvname').textContent = 'Living Room TV' + (j.app ? ' · ' + j.app : '');
+      if (j.v) { if (window.PAGE_V && window.PAGE_V !== j.v) location.reload(); window.PAGE_V = j.v; }
+    }).catch(() => $('#dot').classList.add('off'));
 }
 ping(); setInterval(() => { if (!document.hidden) ping(); }, 5000);
 load(); fetch('/api/warm', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
