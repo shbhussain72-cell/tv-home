@@ -397,6 +397,7 @@ function groups() {
     ]],
     ['System', [
       ['Play Store (off saves memory)', { kind: 'store' }],
+      ['Free memory now (closes background apps)', act(() => action('freemem', 'Background apps closed'))],
       ['Free up space (app caches)', act(() => action('clear', 'Caches cleared'))],
       ['Storage free', act(() => {}, () => S.freeMb + ' MB')],
       ['Restart TV', act(() => { if (confirm('Restart the TV now?')) action('restart', 'Restarting'); })],

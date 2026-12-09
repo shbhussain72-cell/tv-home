@@ -137,6 +137,8 @@ object AppRepo {
 
     fun launch(c: Context, pkg: String): Boolean {
         val app = find(c, pkg) ?: return false
+        // clear apps sitting in the background first: on this 512 MB TV, Netflix/YouTube need every MB
+        Thread { try { TvControl.shell("am kill-all") } catch (_: Exception) {} }.start()
         return try { c.startActivity(Intent(app.intent)); true } catch (e: Exception) { false }
     }
 

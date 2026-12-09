@@ -363,6 +363,7 @@ class RemoteService : Service() {
             "next" -> Prefs.set("_next", System.nanoTime().toString())
             "saver" -> main.post { startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); main.postDelayed({ Prefs.set("_saver", System.nanoTime().toString()) }, 600) }
             "clear" -> TvControl.clearCaches()
+            "freemem" -> TvControl.shell("am kill-all")
             "restart" -> pool.execute { Thread.sleep(500); TvControl.reboot() }
             "oldhome" -> main.post { TvControl.oldHome(this) }
             "newhome" -> TvControl.grantSelf()
