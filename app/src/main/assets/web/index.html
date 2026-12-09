@@ -129,6 +129,11 @@ main#apps,main#settings{padding:calc(14px + env(safe-area-inset-top)) 16px 24px;
 .movie .mi{flex:none;width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
 .movie b{display:block;font-size:18px;font-weight:800}.movie small{display:block;font-size:12.5px;opacity:.85;margin-top:2px}
 .movie:active{transform:scale(.98)}
+.topbar{gap:8px}.topbar .pill{flex:1}
+.ask{height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(120deg,#6d5dfc,#2bb3ff);color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+.ps5{position:absolute;left:14px;top:calc(104px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:999px;border:1px solid rgba(111,168,255,.4);background:rgba(11,61,145,.55);color:#fff;font-size:12px;font-weight:600}
+.ps5 b{padding:5px 10px;border-radius:999px;background:#fff;color:#0b3d91;font-size:11px;font-weight:800}
+.ps5.on{background:rgba(11,61,145,.85)}
 /* ---- light mode ---- */
 html[data-ui=light]{--bg:#F4F2EE;--card:#FFFFFF;--line:#E4E0D8;--key:#ECE9E3;--txt:#16151A;--sub:#6B6760;--gold:#9A7A2E;--ink:#FFFFFF}
 html[data-ui=light] body{background:#F4F2EE;color:#16151A}
@@ -185,9 +190,11 @@ html[data-ui=light] .gh .ico{filter:saturate(1.2) brightness(1.6)}
       <div class="shade"></div>
       <div class="topbar">
         <div class="pill"><span class="dot" id="dot"></span><span id="tvname">Living Room TV</span></div>
+        <button class="ask hidden" id="askBtn" aria-label="Ask your TV">✦ Ask</button>
         <button class="pwr" id="pwr" aria-label="TV sleep"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
       </div>
-      <div class="mode"><button id="mSwipe" class="on">Swipe</button><button id="mPointer">Pointer</button></div>
+      <div class="mode"><button id="mSwipe" class="on">Swipe</button><button id="mPointer">Pointer</button><button id="mAir" class="hidden">Air</button></div>
+      <button class="ps5 hidden" id="ps5chip"><span id="ps5txt">PS5</span><b id="ps5wake">Wake</b></button>
       <div class="scroll" id="scrollbar"><button id="sUp" aria-label="Scroll up">▲</button><span style="writing-mode:vertical-rl">SCROLL</span><button id="sDn" aria-label="Scroll down">▼</button></div>
       <div class="hint"><b id="padtitle">Swipe anywhere</b><span id="padhint">Tap to select · hold for options</span><span class="last" id="last"></span></div>
       <div class="livecap" id="livecap"></div>
@@ -302,7 +309,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dat
 const pad = $('#pad'); let p0 = null, last = null, holdT = null, held = false;
 let scrolling = false;
 pad.addEventListener('pointerdown', e => {
-  if (e.target.closest('.mode') || e.target.closest('.scroll button') || e.target.closest('.topbar')) return;
+  if (e.target.closest('.mode') || e.target.closest('.scroll button') || e.target.closest('.topbar') || e.target.closest('.ps5')) return;
   scrolling = !!e.target.closest('.scroll');
   pad.setPointerCapture(e.pointerId); p0 = last = { x: e.clientX, y: e.clientY, t: Date.now() }; held = false;
   holdT = setTimeout(() => { held = true; if (mode === 'swipe') key(23, true); }, 650);
@@ -311,6 +318,7 @@ pad.addEventListener('pointermove', e => {
   if (!p0) return;
   if (Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 12) clearTimeout(holdT);
   if (scrolling) return;
+  if (mode === 'air') return;
   if (mode === 'pointer') {
     const dx = (e.clientX - last.x) * 2.2, dy = (e.clientY - last.y) * 2.2;
     if (Math.abs(dx) + Math.abs(dy) > 3) { last = { x: e.clientX, y: e.clientY }; api('/api/pointer?dx=' + dx.toFixed(0) + '&dy=' + dy.toFixed(0), { method: 'POST' }).catch(() => {}); }
@@ -320,21 +328,26 @@ pad.addEventListener('pointerup', e => {
   clearTimeout(holdT); if (!p0 || held) { p0 = null; return; }
   const dx = e.clientX - p0.x, dy = e.clientY - p0.y, d = Math.hypot(dx, dy);
   if (scrolling) { scrolling = false; if (Math.abs(dy) > 12) { buzz(); $('#last').textContent = 'Scroll'; scrollBy(dy); } p0 = null; return; }
-  if (mode === 'pointer') { if (d < 12) { buzz(); $('#last').textContent = 'Tap'; post('/api/tap').catch(() => {}); } p0 = null; return; }
+  if (mode === 'pointer' || mode === 'air') { if (d < 24) { buzz(); $('#last').textContent = 'Click'; post('/api/tap').catch(() => {}); } p0 = null; return; }
   if (d < 18) key(23);
   else if (Math.abs(dx) > Math.abs(dy)) key(dx > 0 ? 22 : 21); else key(dy > 0 ? 20 : 19);
   p0 = null;
 });
 function setMode(m) {
-  mode = m; $('#mSwipe').classList.toggle('on', m === 'swipe'); $('#mPointer').classList.toggle('on', m === 'pointer');
-  $('#padtitle').textContent = m === 'swipe' ? 'Swipe anywhere' : 'Drag the pointer';
-  $('#padhint').textContent = m === 'swipe' ? 'Tap to select · hold for options' : 'Tap to touch · use the strip to scroll';
+  if (window.Android && Android.airMouse) Android.airMouse(m === 'air');
+  mode = m; $('#mSwipe').classList.toggle('on', m === 'swipe'); $('#mPointer').classList.toggle('on', m === 'pointer'); $('#mAir').classList.toggle('on', m === 'air');
+  $('#padtitle').textContent = m === 'swipe' ? 'Swipe anywhere' : m === 'air' ? 'Point your phone' : 'Drag the pointer';
+  $('#padhint').textContent = m === 'swipe' ? 'Tap to select · hold for options' : m === 'air' ? 'Tilt to move the pointer · tap to click' : 'Tap to touch · use the strip to scroll';
 
 }
 // The strip always does a real finger swipe on the TV, so the page itself scrolls
 async function scrollBy(dy) { post('/api/scroll?dy=' + Math.round(dy * 3)).catch(() => {}); }
 $('#sUp').onclick = (e) => { e.stopPropagation(); buzz(); $('#last').textContent = 'Scroll up'; scrollBy(130); };
 $('#sDn').onclick = (e) => { e.stopPropagation(); buzz(); $('#last').textContent = 'Scroll down'; scrollBy(-130); };
+$('#mAir').onclick = () => setMode('air');
+if (window.Android && Android.hasAir && Android.hasAir()) $('#mAir').classList.remove('hidden');
+if (window.Android && Android.ask) { $('#askBtn').classList.remove('hidden'); $('#askBtn').onclick = () => { buzz(); Android.ask(); }; }
+$('#ps5wake').onclick = (e) => { e.stopPropagation(); buzz(); post('/api/action?name=ps5wake'); toast('Waking PS5 and switching to it'); };
 $('#mSwipe').onclick = () => setMode('swipe'); $('#mPointer').onclick = () => setMode('pointer');
 document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => key(+b.dataset.key));
 document.querySelectorAll('[data-vol]').forEach(b => b.onclick = () => { buzz(); post('/api/volume?dir=' + b.dataset.vol); });
@@ -416,6 +429,7 @@ function groups() {
     ]],
     ['TV', [
       ['Switch to HDMI 1', act(() => action('hdmi', 'Switching to HDMI 1'))],
+      ['Wake PS5', act(() => action('ps5wake', 'Waking PS5'), () => S.settings.ps5 || 'Not found yet')],
       ['Sleep timer', { kind: 'sleep' }],
       ['Block ads (AdGuard DNS)', { kind: 'adblock' }],
       ['Movie mode opens', cyc('movieApp', S.apps.filter(a => !a.hidden).map(a => a.pkg), S.apps.filter(a => !a.hidden).map(a => a.label))],
@@ -429,6 +443,7 @@ function groups() {
       ['Mirroring sound timing', cyc('avsync', [-40, 0, 40, 80, 120, 160, 200], ['40 ms later', 'No shift', '40 ms earlier', '80 ms earlier (default)', '120 ms earlier', '160 ms earlier', '200 ms earlier'])],
       ['See the TV screen on phone', tog('mirror')],
       ['Appearance', { kind: 'ui' }],
+      ...(window.Android && Android.setAiKey ? [['AI assistant key (Gemini)', act(() => Android.setAiKey(), () => Android.hasAiKey() ? 'Set' : 'Not set')]] : []),
       ['Vibrate on press', tog('haptic')],
       ['Keep phone screen on', tog('awake')],
       ['Voice typing', act(() => window.Android ? Android.voice() : toast('Tap Type, then the mic on your keyboard'), () => window.Android ? 'Tap to speak' : 'Keyboard mic')],
@@ -634,6 +649,8 @@ function ping() {
     .then(j => {
       if (!j) return;
       $('#tvname').textContent = 'Living Room TV' + (j.app ? ' · ' + j.app : '');
+      const ps = j.ps5 || ''; $('#ps5chip').classList.toggle('hidden', !ps); $('#ps5txt').textContent = ps;
+      $('#ps5chip').classList.toggle('on', ps && !ps.includes('Rest')); $('#ps5wake').textContent = ps.includes('Rest') ? 'Wake' : 'Switch';
       if (j.v) { if (window.PAGE_V && window.PAGE_V !== j.v) location.reload(); window.PAGE_V = j.v; }
     }).catch(() => $('#dot').classList.add('off'));
 }

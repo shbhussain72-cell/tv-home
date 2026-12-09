@@ -27,6 +27,19 @@ class HomeActivity : Activity() {
     private var lastInput = System.currentTimeMillis()
     private var longPressed = false
     private var toastView: TextView? = null
+    private var ps5Chip: TextView? = null
+
+    private fun updatePs5Chip() {
+        val label = Ps5.label()
+        if (label.isBlank()) { ps5Chip?.visibility = View.GONE; return }
+        val chip = ps5Chip ?: text("", 13f, Color.WHITE, Fonts.inter(600), Gravity.CENTER).apply {
+            setPadding(U.px(14), U.px(7), U.px(14), U.px(7))
+            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = U.px(14) })
+        }.also { ps5Chip = it }
+        chip.text = label
+        chip.background = rounded(if (Ps5.last?.on == true) Color.parseColor("#CC0B3D91") else Color.parseColor("#99000000"), 999f, Color.parseColor("#4D6FA8FF"), 1f)
+        chip.visibility = View.VISIBLE; chip.bringToFront()
+    }
 
     private val chipItems get() = listOf(
         "HDMI 1" to { TvControl.hdmi(this) },
@@ -40,6 +53,7 @@ class HomeActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             layout?.tick()
+            updatePs5Chip()
             if (overlay == null && Prefs.saverMin > 0 && System.currentTimeMillis() - lastInput > Prefs.saverMin * 60_000L) showAmbient()
             h.postDelayed(this, 20_000)
         }
@@ -125,6 +139,7 @@ class HomeActivity : Activity() {
         if (l.usesSlideshow) show.start() else show.stop()
         l.photoChanged(show.current)
         buildChips()
+        ps5Chip?.let { root.removeView(it) }; ps5Chip = null
         root.addView(chips, 2, FrameLayout.LayoutParams(-1, U.px(48), Gravity.BOTTOM).apply { bottomMargin = U.px(if (Prefs.layout == "carousel") 28 else 96) })
         chips.alpha = if (l.chipsAlways || zone == 1) 1f else 0f
     }

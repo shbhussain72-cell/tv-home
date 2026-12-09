@@ -91,6 +91,7 @@ class RemoteService : Service() {
             TvControl.enablePointerService()
         }
         main.post(timer)
+        Thread({ while (true) { Ps5.probe(); Thread.sleep(20_000) } }, "ps5-probe").apply { isDaemon = true }.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
@@ -291,7 +292,7 @@ class RemoteService : Service() {
         val q = r.q
         when (r.path) {
             "/api/state" -> json(o, state(q["full"] == "1"))
-            "/api/ping" -> json(o, JSONObject().put("ok", true).put("theme", Prefs.theme).put("pointer", Prefs.pointer).put("app", frontAppLabel()).put("v", pageVersion))
+            "/api/ping" -> json(o, JSONObject().put("ok", true).put("theme", Prefs.theme).put("pointer", Prefs.pointer).put("app", frontAppLabel()).put("v", pageVersion).put("ps5", Ps5.label()))
             "/api/warm" -> { TvControl.warmUp(); ok(o) }
             "/api/icon" -> {
                 val app = AppRepo.find(this, q["pkg"].orEmpty())
@@ -305,6 +306,13 @@ class RemoteService : Service() {
             "/api/text" -> { TvControl.text(String(r.body)); ok(o) }
             "/api/launch" -> { val p = q["pkg"].orEmpty(); main.post { if (!AppRepo.launch(this, p)) Prefs.set("_toast", "Could not open $p #" + System.nanoTime()) }; ok(o) }
             "/api/url" -> { val u = String(r.body); main.post { TvControl.openUrl(this, u) }; ok(o) }
+            "/api/setvol" -> {
+                val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                val pct = (q["pct"]?.toIntOrNull() ?: 0).coerceIn(0, 100)
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (max * pct / 100f).toInt(), android.media.AudioManager.FLAG_SHOW_UI)
+                TvControl.enforceVolumeLimit(this); ok(o)
+            }
             "/api/volume" -> { TvControl.volume(this, q["dir"]?.toIntOrNull() ?: 0); ok(o) }
             "/api/pointer" -> { pointer(q["dx"]?.toFloatOrNull() ?: 0f, q["dy"]?.toFloatOrNull() ?: 0f); ok(o) }
             "/api/tap" -> { main.post(hideCursor); Thread.sleep(80); TvControl.tap(cx.toInt(), cy.toInt()); ok(o) }
@@ -367,6 +375,7 @@ class RemoteService : Service() {
             "saver" -> main.post { startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); main.postDelayed({ Prefs.set("_saver", System.nanoTime().toString()) }, 600) }
             "clear" -> TvControl.clearCaches()
             "freemem" -> TvControl.shell("am kill-all")
+            "ps5wake" -> pool.execute { ps5Wake() }
             "movie" -> movieMode()
             "restart" -> pool.execute { Thread.sleep(500); TvControl.reboot() }
             "oldhome" -> main.post { TvControl.oldHome(this) }
@@ -377,6 +386,15 @@ class RemoteService : Service() {
             "store_on" -> TvControl.shell("pm enable com.android.vending")
             "store_off" -> TvControl.shell("am force-stop com.android.vending; pm disable-user --user 0 com.android.vending")
         }
+    }
+
+    /** Wake the PS5 over HDMI-CEC (root helper), then switch the TV to its input. */
+    private fun ps5Wake() {
+        val apk = applicationInfo.sourceDir
+        val out = TvControl.shell("su 0 sh -c 'CLASSPATH=$apk app_process /system/bin com.shabbir.tvhome.CecTool wake' 2>&1")
+        Log.i("TvHome", "ps5 wake: ${out.take(400)}")
+        Thread.sleep(1500)
+        main.post { TvControl.hdmi(this) }
     }
 
     /** One tap before a film: clear memory, stop the phone's live picture, set the movie volume, open the movie app. */
@@ -408,6 +426,7 @@ class RemoteService : Service() {
         val sleepAt = Prefs.long("sleepAt", 0)
         val storeOn = try { packageManager.getApplicationInfo("com.android.vending", 0).enabled } catch (_: Exception) { false }
         settings.put("store", storeOn)
+        settings.put("ps5", Ps5.label()).put("weatherNow", Weather.label())
         settings.put("adblock", android.provider.Settings.Global.getString(contentResolver, "private_dns_specifier") == "dns.adguard-dns.com" &&
             android.provider.Settings.Global.getString(contentResolver, "private_dns_mode") == "hostname")
         return JSONObject().put("settings", settings).put("apps", apps).put("photos", Photos.count(this))
