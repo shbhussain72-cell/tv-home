@@ -104,6 +104,26 @@ main#remote{padding:0;gap:0}
 nav{background:rgba(28,30,34,.94);border-top:1px solid rgba(255,255,255,.08)}
 nav button.on{color:#fff}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+/* ---- apps + settings ---- */
+main#apps,main#settings{padding:calc(14px + env(safe-area-inset-top)) 16px 24px;gap:14px}
+.ptitle{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:4px 2px 2px}
+.psub{font-size:13px;color:var(--sub);margin:2px 2px 4px}
+#appgrid.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#appgrid .tile{height:auto;aspect-ratio:1/1.05;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:10px 8px;text-align:center;border-radius:20px;font-size:12.5px;font-weight:600;line-height:1.2}
+#appgrid .tile img{width:54px;height:54px;border-radius:14px;background:transparent}
+#appgrid .tile span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.search{height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);padding:0 14px;font-size:15px;width:100%;box-sizing:border-box}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.quick button{min-height:76px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);text-align:left;padding:10px 12px;font-size:12px;font-weight:600;display:flex;flex-direction:column;justify-content:space-between}
+.quick button b{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick button.on{border-color:var(--gold)}.quick button.on b{color:var(--gold)}
+.gh{gap:12px}
+.gh .ico{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.gh .gtxt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.gh .gtxt small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.it .sel{max-width:52%}
+.it span.v{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 /* ---- light mode ---- */
 html[data-ui=light]{--bg:#F4F2EE;--card:#FFFFFF;--line:#E4E0D8;--key:#ECE9E3;--txt:#16151A;--sub:#6B6760;--gold:#9A7A2E;--ink:#FFFFFF}
 html[data-ui=light] body{background:#F4F2EE;color:#16151A}
@@ -129,6 +149,7 @@ html[data-ui=light] .toast{background:#16151A;border-color:#16151A;color:#fff}
 html[data-ui=light] .sw{background:#D6D1C7}
 html[data-ui=light] .sw.on{background:#9A7A2E}
 html[data-ui=light] .stage{background:#16151A}
+html[data-ui=light] .gh .ico{filter:saturate(1.2) brightness(1.6)}
 </style>
 </head>
 <body>
@@ -335,6 +356,8 @@ async function load() { try { S = await (await api('/api/state?full=1')).json();
 
 function renderApps() {
   $('#appgrid').innerHTML = '';
+  if (!$('#appsTitle')) { const h = document.createElement('div'); h.id = 'appsTitle'; h.innerHTML = '<div class="ptitle">Apps</div><div class="psub"></div>'; $('#apps').prepend(h); }
+  $('#appsTitle .psub').textContent = S.apps.filter(a => !a.hidden).length + ' apps · tap to open on the TV';
   S.apps.filter(a => !a.hidden).forEach(a => {
     const b = document.createElement('button'); b.className = 'tile';
     b.innerHTML = '<img loading="lazy" alt=""><span></span>'; b.querySelector('img').src = '/api/icon?pkg=' + encodeURIComponent(a.pkg); b.querySelector('span').textContent = a.label;
@@ -407,7 +430,7 @@ function groups() {
       ['Free memory now (closes background apps)', act(() => action('freemem', 'Background apps closed'))],
       ['Free up space (app caches)', act(() => action('clear', 'Caches cleared'))],
       ['Storage free', act(() => {}, () => S.freeMb + ' MB')],
-      ['Restart TV', act(() => { if (confirm('Restart the TV now?')) action('restart', 'Restarting'); })],
+      ['Restart TV (turn it on again with the remote)', act(() => { if (confirm('Restart the TV now? It comes back in standby: turn it on with the TV remote.')) action('restart', 'Restarting'); })],
       ['Back to old home screen', act(() => { if (confirm('Switch the TV back to its original home screen?')) action('oldhome', 'Old home screen set'); })],
       ['Use this home screen again', act(() => action('newhome', 'TV Home is the home screen'))],
       ['Version', act(() => {}, () => S.version)],
@@ -415,15 +438,56 @@ function groups() {
   ];
 }
 
+const GICON = {
+  'Home screen': ['#2a2312', '#D9B96E', '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/>'],
+  'Slideshow': ['#122126', '#7FC8FF', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/>'],
+  'Screensaver': ['#1a1626', '#B9A6FF', '<path d="M20 15A8 8 0 1 1 9 4a6 6 0 0 0 11 11z"/>'],
+  'TV': ['#261512', '#FF9E8A', '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>'],
+  'Phone remote': ['#122617', '#7FE0A0', '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],
+  'Family': ['#26201a', '#FFC98A', '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 20c0-2 1-4 4-4"/>'],
+  'System': ['#1d1d22', '#C9C4B8', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'],
+};
+function gsummary(title) {
+  const s = S.settings, L = S.layouts || {}, T = S.themes || {};
+  const sp = { 6: '6 s', 10: '10 s', 20: '20 s', 60: '1 min', 3600: '60 min', 14400: '4 hours', 86400: '1 day' };
+  switch (title) {
+    case 'Home screen': return (L[s.layout] || s.layout) + ' · ' + (T[s.theme] || s.theme) + ' · ' + (s.clock24 ? '24-hour' : '12-hour');
+    case 'Slideshow': return s.topics.split(',').filter(Boolean).length + ' topics · every ' + (sp[s.speed] || s.speed + ' s') + (s.zoom ? ' · zoom' : '');
+    case 'Screensaver': return (s.saver ? 'After ' + s.saver + ' min' : 'Off') + ' · ' + ({ photo: 'Photo + clock', weather: 'Clock + weather', clock: 'Clock only', video: 'Aerial video' }[s.sstyle] || '');
+    case 'TV': return (s.adblock ? 'Ads blocked' : 'Ads allowed') + ' · ' + (S.sleepLeftMin ? 'sleep in ' + S.sleepLeftMin + ' min' : 'no sleep timer');
+    case 'Phone remote': return 'Mirroring · sound timing · PIN · ' + ((localStorage.ui || 'dark') === 'light' ? 'light' : 'dark');
+    case 'Family': return (s.kids ? 'Kids mode on' : 'Kids mode off') + ' · ' + (s.limit ? (s.limit / 60) + ' h limit' : 'no limit');
+    case 'System': return S.freeMb + ' MB free · Play Store ' + (s.store ? 'on' : 'off');
+  }
+  return '';
+}
+let squery = '';
 function render() {
   if (!S) return;
   renderApps();
   const host = $('#groups'); host.innerHTML = '';
-  for (const [title, rows] of groups()) {
-    const g = document.createElement('div'); g.className = 'grp' + (openGroups.includes(title) ? ' open' : '');
-    g.innerHTML = '<button class="gh"><span><b></b><small></small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9B96E" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></button><div class="gb"></div>';
-    g.querySelector('b').textContent = title; g.querySelector('small').textContent = rows.length + ' settings';
-    g.querySelector('.gh').onclick = () => { g.classList.toggle('open'); openGroups = [...document.querySelectorAll('.grp.open b')].map(b => b.textContent); localStorage.openGroups = JSON.stringify(openGroups); };
+  // title, search and quick tiles
+  const top = document.createElement('div'); top.style.cssText = 'display:flex;flex-direction:column;gap:12px';
+  top.innerHTML = '<div class="ptitle">Settings</div><input class="search" id="sq" placeholder="Search settings, e.g. theme, sleep" autocomplete="off"><div class="quick"></div>';
+  host.appendChild(top);
+  const sq = top.querySelector('#sq'); sq.value = squery;
+  sq.oninput = () => { squery = sq.value; const pos = sq.selectionStart; render(); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); };
+  const q = top.querySelector('.quick'); const s0 = S.settings;
+  const qt = (label, val, on, fn) => { const b = document.createElement('button'); b.className = on ? 'on' : ''; b.innerHTML = '<span></span><b></b>'; b.firstChild.textContent = label; b.lastChild.textContent = val; b.onclick = fn; q.appendChild(b); };
+  qt('Block ads', s0.adblock ? 'On' : 'Off', !!s0.adblock, () => action(s0.adblock ? 'adblock_off' : 'adblock_on', s0.adblock ? 'Ad blocking off' : 'Ad blocking on'));
+  qt('Sleep timer', S.sleepLeftMin ? S.sleepLeftMin + ' min' : 'Off', !!S.sleepLeftMin, () => { const n = S.sleepLeftMin ? 0 : 60; set('sleepMin', n); toast(n ? 'TV sleeps in 60 min' : 'Sleep timer off'); });
+  qt('Theme', (S.themes || {})[s0.theme] || s0.theme, false, () => { const ids = Object.keys(S.themes || {}); if (ids.length) set('theme', ids[(ids.indexOf(s0.theme) + 1) % ids.length]); });
+  for (const [title, allRows] of groups()) {
+    const rows = squery ? allRows.filter(([l]) => l.toLowerCase().includes(squery.toLowerCase()) || title.toLowerCase().includes(squery.toLowerCase())) : allRows;
+    if (!rows.length) continue;
+    const open = squery ? true : openGroups.includes(title);
+    const g = document.createElement('div'); g.className = 'grp' + (open ? ' open' : '');
+    const ic = GICON[title] || ['#1d1d22', '#C9C4B8', ''];
+    g.innerHTML = '<button class="gh"><span class="ico"></span><span class="gtxt"><b></b><small></small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9B96E" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></button><div class="gb"></div>';
+    const icoEl = g.querySelector('.ico'); icoEl.style.background = ic[0];
+    icoEl.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + ic[1] + '" stroke-width="2" aria-hidden="true">' + ic[2] + '</svg>';
+    g.querySelector('b').textContent = title; g.querySelector('small').textContent = gsummary(title) || (rows.length + ' settings');
+    g.querySelector('.gh').onclick = () => { g.classList.toggle('open'); if (!squery) { openGroups = [...document.querySelectorAll('.grp.open .gtxt b')].map(b => b.textContent); localStorage.openGroups = JSON.stringify(openGroups); } };
     const body = g.querySelector('.gb');
     for (const [label, c] of rows) body.appendChild(row(label, c));
     host.appendChild(g);
