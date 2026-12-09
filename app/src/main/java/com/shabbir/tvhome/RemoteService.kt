@@ -357,6 +357,7 @@ class RemoteService : Service() {
     private fun action(name: String) {
         when (name) {
             "hdmi" -> main.post { TvControl.hdmi(this) }
+            "tvsettings" -> main.post { try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { TvControl.key(176) } }
             "home" -> TvControl.key(3)
             "sleep" -> TvControl.sleep()
             "next" -> Prefs.set("_next", System.nanoTime().toString())

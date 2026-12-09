@@ -87,6 +87,10 @@ main#remote{padding:0;gap:0}
 .sheet .k{height:62px;border-radius:18px;background:#2a2d33;border:0;font-weight:700;color:#fff}
 .sheet .k.home{background:#fff;color:#000;font-weight:800}
 .volrow{display:flex;gap:10px}
+.more{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.more .q{height:42px;font-size:12px}
+.numpad{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.numpad .q{height:48px;font-size:18px;font-weight:700}
 .volrow .vol{flex:1;height:52px;border-radius:26px;background:#2a2d33;border:0}
 .volrow .vol .m{color:#cfd3d8;font-size:12px;letter-spacing:.1em;border:0}
 .volrow .mute{height:52px;padding:0 18px;border-radius:26px;background:#2a2d33;border:0;font-weight:700;color:#fff}
@@ -177,10 +181,38 @@ html[data-ui=light] .stage{background:#16151A}
       <div class="row r3">
         <button class="q" id="mirrorBtn">Mirror</button>
         <button class="q" id="typeBtn">Keyboard</button>
-        <button class="q" id="hdmiBtn">HDMI 1</button>
+        <button class="q" id="tvSetBtn">TV settings</button>
         <button class="q" data-key="85">Play / Pause</button>
-        <button class="q" data-key="82">Menu</button>
+        <button class="q" data-key="82">App menu</button>
+        <button class="q" id="moreBtn">More ▾</button>
+      </div>
+      <div class="more hidden" id="more">
+        <button class="q" data-key="178">Input</button>
+        <button class="q" id="hdmiBtn">HDMI 1</button>
+        <button class="q" data-key="165">Info</button>
+        <button class="q" data-key="172">Guide</button>
+        <button class="q" data-key="166">Ch +</button>
+        <button class="q" data-key="167">Ch −</button>
+        <button class="q" data-key="89" aria-label="Rewind">⏪</button>
+        <button class="q" data-key="90" aria-label="Fast forward">⏩</button>
+        <button class="q" data-key="88" aria-label="Previous">⏮</button>
+        <button class="q" data-key="87" aria-label="Next">⏭</button>
+        <button class="q" data-key="175">Subtitles</button>
+        <button class="q" data-key="222">Audio</button>
+        <button class="q" data-key="183" style="border-color:#e53935;color:#ff6b66">Red</button>
+        <button class="q" data-key="184" style="border-color:#43a047;color:#6fd17a">Green</button>
+        <button class="q" data-key="185" style="border-color:#fdd835;color:#f5d547">Yellow</button>
+        <button class="q" data-key="186" style="border-color:#1e88e5;color:#69aef5">Blue</button>
         <button class="q" id="liveBtn">TV picture</button>
+        <button class="q" data-key="86">Stop</button>
+        <button class="q" id="numBtn">123</button>
+        <button class="q" data-key="111">Exit</button>
+        <div class="numpad hidden" id="numpad">
+          <button class="q" data-key="8">1</button><button class="q" data-key="9">2</button><button class="q" data-key="10">3</button>
+          <button class="q" data-key="11">4</button><button class="q" data-key="12">5</button><button class="q" data-key="13">6</button>
+          <button class="q" data-key="14">7</button><button class="q" data-key="15">8</button><button class="q" data-key="16">9</button>
+          <button class="q" data-key="67">⌫</button><button class="q" data-key="7">0</button><button class="q" data-key="66">Enter</button>
+        </div>
       </div>
     </div>
   </main>
@@ -213,7 +245,9 @@ async function api(path, opts = {}) {
 }
 const post = (p, body) => api(p, { method: 'POST', body });
 async function key(code, long) { buzz(); $('#last').textContent = 'Sent: ' + (NAMES[code] || code); try { await post('/api/key?code=' + code + (long ? '&long=1' : '')); } catch (e) {} }
-const NAMES = { 19: 'Up', 20: 'Down', 21: 'Left', 22: 'Right', 23: 'OK', 4: 'Back', 3: 'Home', 82: 'Menu', 85: 'Play / pause' };
+const NAMES = { 19: 'Up', 20: 'Down', 21: 'Left', 22: 'Right', 23: 'OK', 4: 'Back', 3: 'Home', 82: 'App menu', 85: 'Play / pause', 178: 'Input', 165: 'Info', 172: 'Guide',
+  166: 'Channel up', 167: 'Channel down', 89: 'Rewind', 90: 'Fast forward', 88: 'Previous', 87: 'Next', 175: 'Subtitles', 222: 'Audio track', 183: 'Red', 184: 'Green',
+  185: 'Yellow', 186: 'Blue', 86: 'Stop', 111: 'Exit', 67: 'Delete', 66: 'Enter', 7: '0', 8: '1', 9: '2', 10: '3', 11: '4', 12: '5', 13: '6', 14: '7', 15: '8', 16: '9' };
 
 function showLogin() { $('#login').classList.remove('hidden'); ['#remote', '#apps', '#settings', '#nav'].forEach(s => $(s).classList.add('hidden')); }
 async function login() {
@@ -274,6 +308,9 @@ $('#pwr').onclick = () => { if (confirmLite('Put the TV to sleep?')) { buzz(); p
 $('#hdmiBtn').onclick = () => { buzz(); post('/api/action?name=hdmi'); toast('Switching to HDMI 1'); };
 if (!(window.Android && Android.mirror)) $('#mirrorBtn').onclick = () => toast('Mirroring works in the TV Remote app');
 $('#liveBtn').onclick = () => { if (S) set('mirror', S.settings.mirror ? 0 : 1); };
+$('#tvSetBtn').onclick = () => { buzz(); post('/api/action?name=tvsettings'); toast('Opening TV settings'); };
+$('#moreBtn').onclick = () => { const m = $('#more'); m.classList.toggle('hidden'); $('#moreBtn').textContent = m.classList.contains('hidden') ? 'More ▾' : 'Less ▴'; buzz(); };
+$('#numBtn').onclick = () => { $('#numpad').classList.toggle('hidden'); buzz(); };
 if (window.Android && Android.mirror) {
   const mb = $('#mirrorBtn');
   const paint = () => { const on = Android.isMirroring(); mb.textContent = on ? 'Stop mirror' : 'Mirror'; mb.classList.toggle('on', on); };
