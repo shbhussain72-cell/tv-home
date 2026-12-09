@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+.idea/
+*.iml
+# Rockstar's GTA VI logo: supplied by the owner for his own TV, not redistributed
+app/src/main/assets/logo.png
